@@ -1,0 +1,30 @@
+name: AI安全审计
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  audit:
+    name: 漏洞扫描
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 审计
+        run: |
+          curl -sL -o audit.py "https://raw.githubusercontent.com/lcclicheng/ai-security-audit/master/pipeline_v2.py"
+          python audit.py 2>&1 | tee audit.log
+      - name: 推送微信
+        if: always()
+        env:
+          TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then exit 0; fi
+          SUMMARY="GinWeb审计完成"$'\n'"时间: $(date '+%Y-%m-%d %H:%M')"$'\n'"Go文件: $(find . -name '*.go' | wc -l)"
+          curl -s -X POST "https://www.pushplus.plus/send" \
+            -H "Content-Type: application/json" \
+            -d "{\"token\":\"$TOKEN\",\"title\":\"🕳️ GinWeb安全审计\",\"content\":\"<pre>$SUMMARY</pre>\",\"template\":\"html\"}"
